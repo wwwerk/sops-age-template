@@ -253,6 +253,30 @@ make dev-down
 
 The container user's UID and GID match yours, so bind-mounted files, including the 600-mode key, stay readable.
 
+### Caveats
+
+- **Use the `make dev-*` targets, not raw `docker compose`.** `compose.yaml` requires
+  `AGE_KEY_FILE` and fails without it:
+  `required variable AGE_KEY_FILE is missing a value`. The make targets set it for you
+  (plus `HOST_UID`, `HOST_GID` and `APP_ENV`). For other Compose commands, set it yourself:
+  ```bash
+  AGE_KEY_FILE=~/.config/sops/age/keys.txt docker compose ps
+  AGE_KEY_FILE=~/.config/sops/age/keys.txt docker compose logs -f
+  ```
+- **Run `direnv allow` once inside the container.** The first `make dev-shell` prints
+  `direnv: error /workspace/.envrc is blocked`. Run `direnv allow` inside the container. The decision is
+  kept in the `direnv-allow` named volume, so it survives `dev-down`/`dev-up`. You'll need to
+  allow it again whenever `.envrc` changes.
+- **On a Linux host, the container may use the repo's binaries instead of the image's.** The repo is bind-mounted, so
+  `.tools/linux-<arch>/bin` from your host (if you ran `make install`) goes ahead of the image's
+  `/usr/local/bin` when scripts and direnv build `PATH`. Both copies are the same
+  checksum-verified versions from `tools.lock`, so the behavior is identical. `make doctor` inside
+  the container shows which path is used. On a macOS host, `.tools/darwin-*` doesn't match,
+  so the image's binaries are used.
+- **The direnv hook only loads in an interactive shell.** Piping commands into `make dev-shell` gives a
+  non-interactive shell, and Debian's `.bashrc` skips the hook. For scripted use, run
+  `make dev-exec ENV=… CMD="…"` instead.
+
 ### Running on a remote host
 
 Bind mounts and Compose secrets are resolved **on the machine running the Docker daemon**.
@@ -305,6 +329,8 @@ private key never leaves your laptop. To retire the box, run `make remove-recipi
 | SSH-key recipients can't decrypt | Set `SOPS_AGE_SSH_PRIVATE_KEY_FILE=~/.ssh/id_ed25519`. The key must not be passphrase-protected, so use a dedicated key or a native age key. |
 | `sops: command not found` | `make install` and `direnv allow` (or use the `make` targets). |
 | Wrong sops version used | Run `make doctor` and check that `.tools/<os>-<arch>/bin` is first on `PATH`. |
+| `required variable AGE_KEY_FILE is missing a value` | You ran `docker compose` directly. Use the `make dev-*` targets or prefix with `AGE_KEY_FILE=…`. |
+| `direnv: error /workspace/.envrc is blocked` (in container) | Run `direnv allow` inside `make dev-shell` once. It persists in the `direnv-allow` volume. |
 | `checksum MISMATCH` | **Stop.** Don't bypass the check. Re-run `make tools-verify` and investigate. |
 
 ## Command reference

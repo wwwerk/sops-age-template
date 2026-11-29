@@ -327,8 +327,27 @@ Run in a throwaway copy with a fake `$HOME`:
 > `make exec CMD='echo $$API_TOKEN'` printed an empty value because the recipe's shell
 > expanded `$API_TOKEN` before sops had loaded the secrets. `CMD` is now exported and passed as `"$$CMD"`.
 
+### 4.3 Docker Compose dev env (Docker 29.1.3, Compose 2.40.3, WSL2)
+
+Run with a throwaway age key (`make dev-up AGE_KEY_FILE=/tmp/…/key.txt`):
+
+- [x] `make dev-up` builds the image (~47 s cold) and starts `sops-age-dev-dev-1`
+- [x] `make dev-shell` → user `dev`, UID 1000 (matches host), cwd `/workspace`
+- [x] `sops 3.10.2` and `age v1.2.1` in the container
+- [x] Key mounted at `/run/secrets/age_key`, mode 600, owned by `dev`; `SOPS_AGE_KEY_FILE` points to it
+- [x] dotenv encrypt → decrypt round-trip inside the container
+- [x] `make doctor` in the container: key present, hooksPath set, per-env access reported
+- [x] Interactive shell loads the direnv hook (first entry reports `.envrc is blocked`, as expected)
+- [x] `make dev-down` removes the container and network
+
+> [!warning] Caveats found during this pass
+> See [[#Remote dev env]] → *Caveats* for the details.
+> - Raw `docker compose …` fails without `AGE_KEY_FILE`
+> - `direnv allow` is needed once inside the container
+> - On Linux hosts the bind-mounted `.tools/linux-*` binaries take precedence over the image's
+> - Piped (non-interactive) `dev-shell` sessions don't load the direnv hook
+
 > [!todo] Not verified on the build host
-> - [ ] Docker Compose build and run (Docker wasn't installed on the build host)
 > - [ ] A real macOS 11 machine (the scripts are written for bash 3.2 and make 3.81, but haven't been run there)
 
 ---
@@ -425,6 +444,32 @@ export SOPS_AGE_SSH_PRIVATE_KEY_FILE=~/.ssh/id_ed25519   # must NOT be passphras
 > Compose bind mounts and file-based secrets resolve **on the daemon's host**. If you
 > drive a remote daemon from your laptop, `AGE_KEY_FILE` and the repo path must exist on the remote host.
 
+### Caveats
+
+> [!warning] Use `make dev-*`, not raw `docker compose`
+> `compose.yaml` requires `AGE_KEY_FILE`. Without it, every Compose command fails with
+> `required variable AGE_KEY_FILE is missing a value`. The make targets set it along with
+> `HOST_UID`, `HOST_GID` and `APP_ENV`. For other commands, set it yourself:
+> ```bash
+> AGE_KEY_FILE=~/.config/sops/age/keys.txt docker compose ps
+> AGE_KEY_FILE=~/.config/sops/age/keys.txt docker compose logs -f
+> ```
+
+> [!note] `direnv allow` once inside the container
+> The first `make dev-shell` prints `direnv: error /workspace/.envrc is blocked`. Run
+> `direnv allow` in the container. The decision is kept in the `direnv-allow` named volume, so it
+> survives `dev-down`/`dev-up`. You need to allow it again after `.envrc` changes.
+
+> [!note] Linux hosts: bind-mounted `.tools/` binaries take precedence over the image's
+> The repo is bind-mounted, so the host's `.tools/linux-<arch>/bin` (if you ran `make install`) goes
+> ahead of the image's `/usr/local/bin`. Both copies are the same checksum-verified versions from
+> `tools.lock`, so behavior is identical. `make doctor` shows which path is used. On macOS hosts,
+> `.tools/darwin-*` doesn't match, so the image's binaries are used.
+
+> [!note] The direnv hook only loads in interactive shells
+> Piping commands into `make dev-shell` gives a non-interactive shell, and Debian's `.bashrc`
+> skips the hook. For scripted use, run `make dev-exec ENV=… CMD="…"`.
+
 ---
 
 ## macOS 11 Big Sur checklist
@@ -472,6 +517,11 @@ export SOPS_AGE_SSH_PRIVATE_KEY_FILE=~/.ssh/id_ed25519   # must NOT be passphras
 
 > [!faq]- direnv says `blocked`
 > Run `direnv allow`. You need to do this again every time `.envrc` changes.
+> In the container, run it inside `make dev-shell`. It persists in the `direnv-allow` volume.
+
+> [!faq]- `required variable AGE_KEY_FILE is missing a value`
+> You ran `docker compose` directly. Use the `make dev-*` targets, or prefix the command with
+> `AGE_KEY_FILE=~/.config/sops/age/keys.txt`.
 
 ---
 
