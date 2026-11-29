@@ -13,7 +13,12 @@ export TOOLS_BIN
 need sops; need age; need age-keygen; need ssh-keygen
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/sops-age-selftest.XXXXXX")"
-trap 'rm -rf "$T"' EXIT
+AGENT_DIR=
+cleanup() {
+  if [ -n "${SSH_AGENT_PID:-}" ] && [ -n "$AGENT_DIR" ]; then ssh-agent -k >/dev/null 2>&1 || true; fi
+  rm -rf "$T" ${AGENT_DIR:+"$AGENT_DIR"}
+}
+trap cleanup EXIT
 export HOME="$T/home"; mkdir -p "$HOME"
 unset SOPS_AGE_KEY SOPS_AGE_SSH_PRIVATE_KEY_FILE
 W="$T/repo"; mkdir -p "$W"
@@ -70,10 +75,15 @@ as bob scripts/secrets.sh ssh-export dev deploy "$T/out_key" 2>/dev/null
 { [ "$(ls -l "$T/out_key" | cut -c1-10)" = "-rw-------" ]; } || fail "exported key is mode 600"; ok "exported key is mode 600"
 if as bob scripts/secrets.sh ssh-export dev deploy "$W/leak" 2>/dev/null; then fail "exported into repo"; else ok "refuses to export plaintext key into repo"; fi
 if command -v ssh-agent >/dev/null; then
-  eval "$(ssh-agent -s)" >/dev/null
+  # Private agent on a short socket path. macOS $TMPDIR is long, and OpenSSH 10.1+
+  # defaults to $HOME/.ssh/agent/..., which overflows the 104-byte sun_path limit.
+  # Never fall back to the caller's own agent (SSH_AUTH_SOCK inherited from the session).
+  unset SSH_AUTH_SOCK SSH_AGENT_PID
+  AGENT_DIR="$(mktemp -d /tmp/sat-agent.XXXXXX)"
+  eval "$(ssh-agent -s -a "$AGENT_DIR/s")" >/dev/null
+  { [ "${SSH_AUTH_SOCK:-}" = "$AGENT_DIR/s" ] && [ -S "$SSH_AUTH_SOCK" ]; } || fail "private ssh-agent started"
   as bob scripts/secrets.sh ssh-load dev deploy 60 2>/dev/null
 {   ssh-add -l | grep -q deploy; } || fail "ssh-load puts key in agent"; ok "ssh-load puts key in agent"
-  ssh-agent -k >/dev/null
 fi
 
 echo "== guard rails"
