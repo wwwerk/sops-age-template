@@ -53,11 +53,14 @@ through Git, encrypted with **[SOPS](https://github.com/getsops/sops) + [age](ht
 - **Guard rails.** A pre-commit hook blocks plaintext under `secrets/` and any age or SSH
   private key anywhere in the repo. Optionally, `git diff` shows decrypted changes.
 - **Self-test.** `make test` runs 28 end-to-end checks with throwaway keys.
+  CI runs it on every push and pull request across linux/darwin × amd64/arm64. The macOS jobs use
+  bash 3.2 and make 3.81, the same versions macOS 11 has.
 
 ## Repository layout
 
 ```text
 .
+├── .github/workflows/test.yml # CI: make test on linux/darwin × amd64/arm64
 ├── .envrc                    # direnv: pinned tools on PATH + decrypted secrets as env vars
 ├── .githooks/pre-commit      # blocks plaintext secrets (enabled by `make hooks`)
 ├── .gitattributes            # sops diff driver for secrets/

@@ -347,8 +347,39 @@ Run with a throwaway age key (`make dev-up AGE_KEY_FILE=/tmp/…/key.txt`):
 > - On Linux hosts the bind-mounted `.tools/linux-*` binaries take precedence over the image's
 > - Piped (non-interactive) `dev-shell` sessions don't load the direnv hook
 
-> [!todo] Not verified on the build host
-> - [ ] A real macOS 11 machine (the scripts are written for bash 3.2 and make 3.81, but haven't been run there)
+### 4.4 Continuous integration (GitHub Actions)
+
+`.github/workflows/test.yml` runs `make install` → `make test` → `make check` on every push to
+`main`, every pull request, and on demand. One job per platform in `tools.lock`:
+
+| Runner | Platform | bash / make |
+|---|---|---|
+| `ubuntu-latest` | linux-amd64 | bash 5 / GNU make 4 |
+| `ubuntu-24.04-arm` | linux-arm64 | bash 5 / GNU make 4 |
+| `macos-15-intel` | darwin-amd64 | **bash 3.2 / GNU make 3.81** |
+| `macos-latest` | darwin-arm64 | **bash 3.2 / GNU make 3.81** |
+
+- [x] All four jobs pass, which includes checksum-verified downloads of the darwin binaries
+- [x] The macOS runners use the same Apple-shipped bash 3.2 and make 3.81 as macOS 11, so the scripts are
+      tested against those versions
+
+> [!bug] Found by CI – ssh-agent socket path too long on macOS
+> On `macos-latest` (OpenSSH 10.1+), `ssh-agent` defaults to `$HOME/.ssh/agent/…`. With the
+> self-test's fake `$HOME` under the long macOS `$TMPDIR`, the path exceeds the 104-byte
+> `sun_path` limit:
+> ```
+> unix_listener_tmp: path "/var/folders/…/home/.ssh/agent/s.….agent.…" too long for Unix domain socket
+> ```
+> The agent failed to start, but the check still **passed falsely**: the runner's inherited
+> `SSH_AUTH_SOCK` was still set, so `ssh-load` loaded the test key into *that* agent. On a developer's
+> Mac, the same failure would put a stray key into their personal agent.
+> **Fix:** the self-test unsets the inherited `SSH_AUTH_SOCK`/`SSH_AGENT_PID`, starts a private agent
+> with `ssh-agent -a /tmp/sat-agent.XXXXXX/s`, fails unless that agent is in use, and kills it in the `EXIT` trap.
+
+> [!todo] Not verified
+> - [ ] A real macOS 11 machine. CI covers bash 3.2 and make 3.81 on macOS 15 (Intel and Apple
+>       Silicon). It doesn't cover things specific to macOS 11 itself, such as Gatekeeper behavior and older system libraries.
+>       GitHub no longer offers a macOS 11 runner.
 
 ---
 
@@ -545,6 +576,7 @@ export SOPS_AGE_SSH_PRIVATE_KEY_FILE=~/.ssh/id_ed25519   # must NOT be passphras
 | `Makefile` | Task runner |
 | `compose.yaml`, `docker/` | Containerized dev env |
 | `tests/selftest.sh` | Hermetic 28-check end-to-end test |
+| `.github/workflows/test.yml` | CI: `make test` on linux/darwin × amd64/arm64 |
 | `README.md` | Standard repo README |
 
 #devops #secrets #sops #age
