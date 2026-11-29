@@ -1,0 +1,28 @@
+# Pinned tool binaries (installed per machine by `make install`)
+/.tools/
+
+# Per-developer direnv overrides
+/.envrc.local
+
+# Private keys / plaintext. These must NEVER be committed.
+keys.txt
+*.agekey
+*.age-identity
+id_rsa
+id_ed25519
+id_ecdsa
+*.pem
+*.key
+*.dec
+*.dec.*
+*.plain
+*.plain.*
+*.tmp
+/.env
+/.env.*
+
+# OS / editor noise
+.DS_Store
+*.swp
+.idea/
+.vscode/

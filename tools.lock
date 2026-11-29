@@ -1,0 +1,23 @@
+# tools.lock — pinned tool versions and SHA256 checksums (shell-sourceable).
+#
+# Why these versions: sops v3.10.2 is built with Go 1.24.2 and age v1.2.1 with
+# Go 1.23.4. Go 1.25+ dropped support for macOS 11 (Big Sur), so newer
+# releases built with newer Go may not run there. Do NOT bump without
+# re-checking macOS 11 compatibility.
+#
+# sops checksums: verified against upstream sops-v3.10.2.checksums.txt.
+# age checksums: upstream publishes no checksum file for v1.2.1; these were
+# computed from the official GitHub release assets on 2026-11-29 (pinned on
+# first use). Re-verify with: scripts/install-tools.sh --print-checksums
+SOPS_VERSION=3.10.2
+AGE_VERSION=1.2.1
+
+SOPS_SHA256_linux_amd64=79b0f844237bd4b0446e4dc884dbc1765fc7dedc3968f743d5949c6f2e701739
+SOPS_SHA256_linux_arm64=e91ddc04e6a78f5aed9e4fc347a279b539c43b74d99e6b8078e2f2f6f5b309f5
+SOPS_SHA256_darwin_amd64=dece9b0131af5ced0f8c278a53c0cf06a4f0d1d70a177c0979f6d111654397ce
+SOPS_SHA256_darwin_arm64=99702df79737162b986641afb8d98251acb16a52e6cab556a6b6f57c608c059a
+
+AGE_SHA256_linux_amd64=7df45a6cc87d4da11cc03a539a7470c15b1041ab2b396af088fe9990f7c79d50
+AGE_SHA256_linux_arm64=57fd79a7ece5fe501f351b9dd51a82fbee1ea8db65a8839db17f5c080245e99f
+AGE_SHA256_darwin_amd64=424e1d64438a730626540b2e01e98d132a64214442ca9465b3e82336d12e633e
+AGE_SHA256_darwin_arm64=cf79875bd5970dc2dac60c87fa50cee1ff1f9a41b0eb273f65e174aff37c367a

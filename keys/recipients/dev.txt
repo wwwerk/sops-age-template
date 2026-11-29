@@ -1,0 +1,4 @@
+# Recipients (PUBLIC keys) allowed to decrypt secrets/dev/.
+# One per line: an age key (age1...) or an SSH public key (ssh-ed25519 AAAA...).
+# Text after '#' is a label. Manage with: make add-recipient / remove-recipient ENV=dev
+# Each team member: run 'make keygen' and share the printed age1... public key.

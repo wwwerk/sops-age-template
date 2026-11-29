@@ -1,0 +1,34 @@
+# Remote/local dev environment. Use via the Makefile:
+#   make dev-up / dev-shell / dev-exec CMD="..." / dev-down
+# On a remote Docker host, run these ON that host (clone the repo there).
+# Bind-mount paths below are resolved on the machine running the Docker daemon.
+name: sops-age-dev
+
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        UID: "${HOST_UID:-1000}"
+        GID: "${HOST_GID:-1000}"
+    image: sops-age-dev:local
+    init: true
+    working_dir: /workspace
+    environment:
+      APP_ENV: "${APP_ENV:-dev}"
+      SOPS_AGE_KEY_FILE: /run/secrets/age_key
+    secrets:
+      - age_key
+    volumes:
+      - .:/workspace
+      - direnv-allow:/home/dev/.local/share/direnv
+
+secrets:
+  # The developer's (or remote host's) age identity, mounted read-only at
+  # /run/secrets/age_key. It is never copied into the image.
+  age_key:
+    file: "${AGE_KEY_FILE:?set AGE_KEY_FILE to your age identity file (make dev-up does this)}"
+
+volumes:
+  direnv-allow:

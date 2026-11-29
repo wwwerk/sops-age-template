@@ -1,0 +1,7 @@
+# Show decrypted diffs for sops files (enabled by `make hooks`; falls back to
+# ciphertext if you can't decrypt).
+secrets/**/*.enc.env diff=sopsdiffer
+secrets/**/*.sops    diff=sopsdiffer
+*.sh text eol=lf
+.envrc text eol=lf
+.githooks/* text eol=lf
